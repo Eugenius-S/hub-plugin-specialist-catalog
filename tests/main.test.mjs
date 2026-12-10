@@ -1,6 +1,8 @@
 // Catalog page: card states, built-in agents, trash with confirmation, "Share" for agents not in the catalog. Run: node --test tests/main.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 
 // tiny DOM: enough to build the cards and press buttons
 class Node {
@@ -42,7 +44,7 @@ const hub = {
 mod.default(hub);
 const root = new Node("div");
 const draw = async () => { hub.view.render(root, snap); await new Promise((r) => setImmediate(r)); hub.view.render(root, snap); };
-const cards = () => Object.fromEntries(root.find((n) => n.className === "sp-row").map((r) => [r.dataset.name, r]));
+const cards = () => Object.fromEntries(root.find((n) => n.className === "spc-row").map((r) => [r.dataset.name, r]));
 const button = (card, cls) => card.find((n) => n.tag === "button" && n.className.split(" ").includes(cls))[0];
 const hubSess = { name: "hub", kind: "hub" };
 
@@ -85,13 +87,13 @@ test("view: catalog + built-in; built-in ones have neither Install nor a trash b
   assert.equal(c["hub-dev"].find((n) => n.tag === "button").length, 0);
   assert.equal(c["writer"].dataset.state, "ask");
   assert.ok(button(c["writer"], "primary"), "\"Install\" on a not installed one");
-  assert.ok(button(c["analyst"], "sp-del"), "trash on an installed one");
+  assert.ok(button(c["analyst"], "spc-del"), "trash on an installed one");
 });
 
 test("a catalog package matching a built-in by name gives one card, the built-in one", async () => {
   snap = { sessions: [hubSess, { name: "analyst", system: true, about: "x" }] };
   await draw();
-  const rows = root.find((n) => n.className === "sp-row" && n.dataset.name === "analyst");
+  const rows = root.find((n) => n.className === "spc-row" && n.dataset.name === "analyst");
   assert.equal(rows.length, 1);
   assert.equal(rows[0].dataset.state, "builtin");
 });
@@ -99,7 +101,7 @@ test("a catalog package matching a built-in by name gives one card, the built-in
 test("trash: icon only, no Delete word; name in the tooltip and aria-label", async () => {
   snap = { sessions: [hubSess, { name: "analyst" }] };
   await draw();
-  const del = button(cards().analyst, "sp-del");
+  const del = button(cards().analyst, "spc-del");
   assert.equal(del.text(), "", "no text on the button");
   assert.ok(del.find((n) => n.tag === "svg").length, "an icon instead");
   assert.equal(del.title, "Удалить analyst");
@@ -111,15 +113,15 @@ test("trash: confirmation, then a request to the hub from the owner; cancel send
   sent.length = 0;
   snap = { sessions: [hubSess, { name: "analyst" }] };
   await draw();
-  button(cards().analyst, "sp-del").click();
+  button(cards().analyst, "spc-del").click();
   assert.equal(sent.length, 0, "the first press only asks");
   assert.match(cards().analyst.text(), /Удалить analyst\?/);
   assert.match(cards().analyst.text(), /файлы и прошлые чаты останутся на диске/, "the warning says what goes away and what stays");
-  button(cards().analyst, "sp-no").click();
-  assert.ok(button(cards().analyst, "sp-del"), "cancel brought the button back");
+  button(cards().analyst, "spc-no").click();
+  assert.ok(button(cards().analyst, "spc-del"), "cancel brought the button back");
   assert.equal(sent.length, 0);
-  button(cards().analyst, "sp-del").click();
-  await button(cards().analyst, "sp-yes").click();
+  button(cards().analyst, "spc-del").click();
+  await button(cards().analyst, "spc-yes").click();
   assert.equal(sent.length, 1);
   const [path, body] = sent[0];
   assert.equal(path, "/api/send");
@@ -142,8 +144,8 @@ test("hub refusal shows on the card, not silently", async () => {
   hub.reply = { error: "hub busy" };
   snap = { sessions: [hubSess, { name: "writer" }] };
   await draw();
-  button(cards().writer, "sp-del").click();
-  await button(cards().writer, "sp-yes").click();
+  button(cards().writer, "spc-del").click();
+  await button(cards().writer, "spc-yes").click();
   hub.reply = { ok: true };
   assert.match(cards().writer.text(), /Хаб не принял просьбу: hub busy/);
   assert.equal(cards().writer.dataset.state, "have", "nothing was requested, all in place");
@@ -155,7 +157,7 @@ test("removal requested long ago, agent still there: the card says it failed and
   await draw();
   assert.equal(cards().analyst.dataset.state, "stuck");
   assert.match(cards().analyst.text(), /не снял за 10 мин/);
-  assert.ok(button(cards().analyst, "sp-del"));
+  assert.ok(button(cards().analyst, "spc-del"));
 });
 
 test("English page: strings from the en table", async () => {
@@ -168,7 +170,7 @@ test("English page: strings from the en table", async () => {
   assert.match(c["hub-dev"].text(), /Built in/);
   assert.match(c["analyst"].text(), /✓ Installed/);
   assert.doesNotMatch(c["analyst"].text(), /Remove/);
-  assert.equal(button(c["analyst"], "sp-del").title, "Remove analyst");
+  assert.equal(button(c["analyst"], "spc-del").title, "Remove analyst");
   assert.match(c["writer"].text(), /Install/);
   hub.lang = "ru";
 });
@@ -183,8 +185,8 @@ test("menu icon is the outline icon.svg in the theme color (the market cover ico
 // ---- "Check for updates" ----
 const POLL_WAIT = 2600;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const checkBtn = () => root.find((n) => n.tag === "button" && n.className.split(" ").includes("sp-check"))[0];
-const barText = () => root.find((n) => n.className === "sp-bar")[0].text();
+const checkBtn = () => root.find((n) => n.tag === "button" && n.className.split(" ").includes("spc-check"))[0];
+const barText = () => root.find((n) => n.className === "spc-bar")[0].text();
 const row = (installed, latest, extra = {}) => ({ package: "x", installed, latest, update: latest !== installed, error: "", ...extra });
 
 test("updateOf: only for a lagging version; a recent request means wait, a changed version means clean again", () => {
@@ -221,7 +223,7 @@ test("top button: the check sends a request to the process, finds a newer one, U
   assert.ok(checkBtn(), "the button is there while nothing was checked");
   assert.match(checkBtn().text(), /Проверить обновления/);
   assert.match(cards().analyst.text(), /✓ Поставлен/);
-  assert.equal(cards().analyst.find((n) => n.className.includes("sp-upd")).length, 0);
+  assert.equal(cards().analyst.find((n) => n.className.includes("spc-upd")).length, 0);
   await checkBtn().click();
   assert.equal(feed.length, 1);
   const token = feed[0].match(/^check (c-\d+)$/)[1];
@@ -233,29 +235,29 @@ test("top button: the check sends a request to the process, finds a newer one, U
   assert.match(barText(), /Есть обновления: 1/);
   assert.equal(checkBtn().disabled, false);
   const c = cards();
-  const upd = button(c.analyst, "sp-upd");
+  const upd = button(c.analyst, "spc-upd");
   assert.equal(upd.text(), "Обновить");
   assert.doesNotMatch(c.analyst.text(), /✓ Поставлен/, "Update replaces Installed");
-  assert.ok(button(c.analyst, "sp-del"), "trash stays");
+  assert.ok(button(c.analyst, "spc-del"), "trash stays");
   assert.match(c.analyst.text(), /v0\.1\.2 → v0\.2\.0/);
   assert.match(c.writer.text(), /✓ Поставлен/);
-  assert.equal(button(c.writer, "sp-upd"), undefined);
+  assert.equal(button(c.writer, "spc-upd"), undefined);
   // Update asks the owner first and only then goes to the hub as a request, like Install
   sent.length = 0;
   await upd.click();
   assert.equal(sent.length, 0, "the first press only asks");
-  assert.ok(button(cards().analyst, "sp-upd-yes"), "the card asks to confirm");
-  await button(cards().analyst, "sp-upd-yes").click();
+  assert.ok(button(cards().analyst, "spc-upd-yes"), "the card asks to confirm");
+  await button(cards().analyst, "spc-upd-yes").click();
   assert.deepEqual(sent.at(-1), ["/api/send", { session: "hub", text: mod.updateText("analyst"), action: true }]);
   assert.match(mod.updateText("analyst"), /specialists update analyst/);
-  const asked = button(cards().analyst, "sp-upd");
+  const asked = button(cards().analyst, "spc-upd");
   assert.equal(asked.text(), "Попросили хаб…");
   assert.equal(asked.disabled, true);
   // the hub updated: the process sees the new installed version, Installed again
   STATUS = { checked_at: 1, req: token, rows: { analyst: row("0.2.0", "0.2.0"), writer: row("0.1.0", "0.1.0") } };
   await wait(2300);
   assert.match(cards().analyst.text(), /✓ Поставлен/);
-  assert.equal(button(cards().analyst, "sp-upd"), undefined);
+  assert.equal(button(cards().analyst, "spc-upd"), undefined);
   assert.match(cards().analyst.text(), /v0\.2\.0/);
 });
 
@@ -274,10 +276,10 @@ test("nothing new gives All latest; hub refusal on Update shows as a line on the
   await wait(50);
   await draw();
   hub.reply = { error: "hub busy" };
-  await button(cards().analyst, "sp-upd").click();
-  await button(cards().analyst, "sp-upd-yes").click();
+  await button(cards().analyst, "spc-upd").click();
+  await button(cards().analyst, "spc-upd-yes").click();
   assert.match(cards().analyst.text(), /Хаб не принял просьбу: hub busy/);
-  assert.equal(button(cards().analyst, "sp-upd").disabled, false, "can be pressed again");
+  assert.equal(button(cards().analyst, "spc-upd").disabled, false, "can be pressed again");
   hub.reply = { ok: true };
   STATUS = null;
 });
@@ -317,7 +319,7 @@ test("dropped from the catalog: not a failed check, the card says so and has no 
   await wait(2300);
   assert.match(cards().analyst.text(), /Больше нет в каталоге/);
   assert.doesNotMatch(cards().analyst.text(), /Не удалось узнать версию/);
-  assert.equal(button(cards().analyst, "sp-upd"), undefined, "nothing to update from");
+  assert.equal(button(cards().analyst, "spc-upd"), undefined, "nothing to update from");
   assert.doesNotMatch(cards().writer.text(), /Больше нет в каталоге/);
   STATUS = null;
 });
@@ -369,10 +371,10 @@ test("Not-in-the-catalog card: label, Share and trash; catalog and built-in card
   assert.equal(c["my-agent"].dataset.local, "1");
   assert.match(c["my-agent"].text(), /Не в каталоге/);
   assert.match(c["my-agent"].text(), /My agent/);
-  assert.ok(button(c["my-agent"], "sp-share"), "\"Share\"");
-  assert.ok(button(c["my-agent"], "sp-del"), "trash");
+  assert.ok(button(c["my-agent"], "spc-share"), "\"Share\"");
+  assert.ok(button(c["my-agent"], "spc-del"), "trash");
   assert.doesNotMatch(c["my-agent"].text(), /Поставлен/, "the Installed mark is not needed for such a card");
-  assert.equal(button(c["analyst"], "sp-share"), undefined);
+  assert.equal(button(c["analyst"], "spc-share"), undefined);
   assert.doesNotMatch(c["analyst"].text(), /Не в каталоге/);
   assert.equal(c["hub-dev"].find((n) => n.tag === "button").length, 0);
 });
@@ -381,31 +383,31 @@ test("Share: warning, then a request to the hub from the owner; cancel sends not
   sent.length = 0;
   snap = { sessions: [hubSess, mine] };
   await draw();
-  button(cards()["my-agent"], "sp-share").click();
+  button(cards()["my-agent"], "spc-share").click();
   assert.equal(sent.length, 0, "the first press only asks");
   const ask = cards()["my-agent"].text();
   assert.match(ask, /Поделиться my-agent\?/);
   assert.match(ask, /упакует my-agent .* в пакет и добавит в каталог/, "where it goes");
   assert.match(ask, /нет ключей и личного/, "what to check");
-  button(cards()["my-agent"], "sp-no").click();
-  assert.ok(button(cards()["my-agent"], "sp-share"), "cancel brought the button back");
+  button(cards()["my-agent"], "spc-no").click();
+  assert.ok(button(cards()["my-agent"], "spc-share"), "cancel brought the button back");
   assert.equal(sent.length, 0);
-  button(cards()["my-agent"], "sp-share").click();
-  await button(cards()["my-agent"], "sp-share-yes").click();
+  button(cards()["my-agent"], "spc-share").click();
+  await button(cards()["my-agent"], "spc-share-yes").click();
   assert.equal(sent.length, 1);
   const [path, body] = sent[0];
   assert.equal(path, "/api/send");
   assert.equal(body.session, "hub");
   assert.equal(body.action, true);
   assert.equal(body.text, mod.shareText("my-agent"));
-  const after = button(cards()["my-agent"], "sp-share");
+  const after = button(cards()["my-agent"], "spc-share");
   assert.equal(after.text(), "Отправлено хабу");
   assert.equal(after.disabled, true);
-  assert.ok(button(cards()["my-agent"], "sp-del"), "trash stayed");
+  assert.ok(button(cards()["my-agent"], "spc-del"), "trash stayed");
   // came back after the deadline: allowed again
   store["specialists:sharing"] = JSON.stringify({ "my-agent": Date.now() - 7 * 3600e3 });
   await draw();
-  assert.equal(button(cards()["my-agent"], "sp-share").text(), "Поделиться");
+  assert.equal(button(cards()["my-agent"], "spc-share").text(), "Поделиться");
   store["specialists:sharing"] = "{}";
 });
 
@@ -413,21 +415,21 @@ test("Share: hub refusal shows on the card, the sent label is not set", async ()
   hub.reply = { error: "hub busy" };
   snap = { sessions: [hubSess, mine] };
   await draw();
-  button(cards()["my-agent"], "sp-share").click();
-  await button(cards()["my-agent"], "sp-share-yes").click();
+  button(cards()["my-agent"], "spc-share").click();
+  await button(cards()["my-agent"], "spc-share-yes").click();
   hub.reply = { ok: true };
   assert.match(cards()["my-agent"].text(), /Хаб не принял просьбу: hub busy/);
-  assert.equal(button(cards()["my-agent"], "sp-share").text(), "Поделиться");
+  assert.equal(button(cards()["my-agent"], "spc-share").text(), "Поделиться");
 });
 
 test("deleting an agent not in the catalog: warning without restore-from-catalog text, request without specialists remove", async () => {
   sent.length = 0;
   snap = { sessions: [hubSess, mine] };
   await draw();
-  button(cards()["my-agent"], "sp-del").click();
+  button(cards()["my-agent"], "spc-del").click();
   assert.match(cards()["my-agent"].text(), /Удалить my-agent\?/);
   assert.match(cards()["my-agent"].text(), /Этого агента нет в каталоге/);
-  await button(cards()["my-agent"], "sp-yes").click();
+  await button(cards()["my-agent"], "spc-yes").click();
   assert.equal(sent.length, 1);
   assert.equal(sent[0][1].text, mod.removeText("my-agent", true));
   assert.doesNotMatch(sent[0][1].text, /specialists remove/);
@@ -454,8 +456,8 @@ test("English page: Not-in-the-catalog and Share", async () => {
   root.children = [];
   await draw();
   assert.match(cards()["my-agent"].text(), /Not in the catalog/);
-  assert.equal(button(cards()["my-agent"], "sp-share").text(), "Share");
-  assert.equal(button(cards()["my-agent"], "sp-del").title, "Remove my-agent");
+  assert.equal(button(cards()["my-agent"], "spc-share").text(), "Share");
+  assert.equal(button(cards()["my-agent"], "spc-del").title, "Remove my-agent");
   hub.lang = "ru";
 });
 
@@ -514,18 +516,18 @@ test("Update: the card shows what changes in the profile, nothing goes to the hu
   await wait(50);
   await draw();
   sent.length = 0;
-  await button(cards().analyst, "sp-upd").click();
+  await button(cards().analyst, "spc-upd").click();
   assert.equal(sent.length, 0, "the first press only asks");
   const text = cards().analyst.text();
   assert.match(text, /Обновить analyst до 0\.2\.0\?/);
   assert.match(text, /CLAUDE\.md: добавлено строк 2, убрано 1/);
   assert.match(text, /Инструменты добавлены: figma/);
   assert.match(text, /\+ trust the owner/, "the diff of the profile is on the card");
-  button(cards().analyst, "sp-no").click();
+  button(cards().analyst, "spc-no").click();
   assert.equal(sent.length, 0, "cancel sends nothing");
-  assert.ok(button(cards().analyst, "sp-upd"), "cancel brought the button back");
-  await button(cards().analyst, "sp-upd").click();
-  await button(cards().analyst, "sp-upd-yes").click();
+  assert.ok(button(cards().analyst, "spc-upd"), "cancel brought the button back");
+  await button(cards().analyst, "spc-upd").click();
+  await button(cards().analyst, "spc-upd-yes").click();
   assert.equal(sent.length, 1);
   assert.equal(sent[0][1].text, mod.updateText("analyst"));
   assert.equal(sent[0][1].action, true);
@@ -541,10 +543,10 @@ test("Update without data about the change: the card says so and the owner still
   await wait(50);
   await draw();
   sent.length = 0;
-  await button(cards().analyst, "sp-upd").click();
+  await button(cards().analyst, "spc-upd").click();
   assert.match(cards().analyst.text(), /не смог выяснить, что меняется/);
   assert.equal(sent.length, 0);
-  button(cards().analyst, "sp-no").click();
+  button(cards().analyst, "spc-no").click();
   STATUS = null;
 });
 
@@ -553,4 +555,12 @@ test("the page registers without the group slot and without ext.js (as in a hub 
   const bare = { ...hub, addView: (v) => added.push(["view", v.id]), addSlot: () => { throw new Error("unknown slot"); } };
   assert.doesNotThrow(() => mod.default(bare));
   assert.equal(added.length, 1, "the plugin view is there");
+});
+
+test("the page's classes do not use the core's settings prefix sp- (sp-row, sp-rows, sp-l… are the core's: a plugin's own rules squeezed its Settings pages)", () => {
+  const dir = path.join(import.meta.dirname, "..");
+  for (const f of ["main.js", "style.css"]) {
+    const text = fs.readFileSync(path.join(dir, f), "utf8");
+    assert.equal(/(^|[^A-Za-z0-9_-])sp-[a-z]/.test(text), false, `${f} has a class on the core's sp- prefix`);
+  }
 });

@@ -222,7 +222,7 @@ function glyph(name) {
   const ns = "http://www.w3.org/2000/svg";
   const s = document.createElementNS(ns, "svg");
   s.setAttribute("viewBox", "0 0 24 24");
-  s.setAttribute("class", "sp-glyph");
+  s.setAttribute("class", "spc-glyph");
   s.setAttribute("aria-hidden", "true");
   const mk = (tag, attrs) => {
     const n = document.createElementNS(ns, tag);
@@ -250,7 +250,7 @@ export function plus(h, slots) {
     render(root, snap, ctx) {
       if (ctx.group !== "agents") return root.replaceChildren();
       if (root.firstChild) return;
-      const b = h.el("button", "sp-plus", "+");
+      const b = h.el("button", "spc-plus", "+");
       b.type = "button";
       b.title = tr("plus");
       b.setAttribute("aria-label", tr("plus"));
@@ -342,8 +342,8 @@ async function load() {
 function render(root, snap) {
   shown = root;
   if (!ui) {
-    ui = { page: hub.el("div", "sp-page"), title: hub.el("h1", "sp-title"), sub: hub.el("p", "sp-sub"),
-      bar: hub.el("div", "sp-bar"), rows: hub.el("div", "sp-rows"), note: hub.el("p", "sp-note") };
+    ui = { page: hub.el("div", "spc-page"), title: hub.el("h1", "spc-title"), sub: hub.el("p", "spc-sub"),
+      bar: hub.el("div", "spc-bar"), rows: hub.el("div", "spc-rows"), note: hub.el("p", "spc-note") };
     ui.page.append(ui.title, ui.sub, ui.bar, ui.rows, ui.note);
     ui.title.textContent = tr("title");
     ui.sub.textContent = tr("sub");
@@ -379,7 +379,7 @@ function render(root, snap) {
 
 // on top: the check button and its result next to it
 function bar() {
-  const b = hub.el("button", "btn small sp-check", checking ? tr("checking") : tr("check"));
+  const b = hub.el("button", "btn small spc-check", checking ? tr("checking") : tr("check"));
   b.type = "button";
   b.disabled = !!checking;
   b.title = tr("check_title");
@@ -387,60 +387,60 @@ function bar() {
   const out = [b];
   if (result) {
     const text = tr(result.key, result.vars) + (result.extra ? " " + tr(result.extra.key, result.extra.vars) : "");
-    out.push(hub.el("span", result.bad || result.key === "check_silent" ? "sp-checked sp-err" : "sp-checked", text));
+    out.push(hub.el("span", result.bad || result.key === "check_silent" ? "spc-checked spc-err" : "spc-checked", text));
   }
   ui.bar.replaceChildren(...out);
 }
 
 function row(p) {
-  const r = hub.el("div", "sp-row");
+  const r = hub.el("div", "spc-row");
   r.dataset.name = p.name;
   r.dataset.state = p.state;
   if (p.local) r.dataset.local = "1";
-  const ic = hub.el("div", "sp-icon", p.icon || "🧩");
-  const body = hub.el("div", "sp-body");
-  const top = hub.el("div", "sp-top");
-  top.append(hub.el("span", "sp-name", p.name),
-    hub.el("span", "sp-ver", p.upd ? `v${p.upd.from} → v${p.upd.to}` : p.have_ver ? "v" + p.have_ver : p.version ? "v" + p.version : ""));
+  const ic = hub.el("div", "spc-icon", p.icon || "🧩");
+  const body = hub.el("div", "spc-body");
+  const top = hub.el("div", "spc-top");
+  top.append(hub.el("span", "spc-name", p.name),
+    hub.el("span", "spc-ver", p.upd ? `v${p.upd.from} → v${p.upd.to}` : p.have_ver ? "v" + p.have_ver : p.version ? "v" + p.version : ""));
   if (p.local) {
-    const badge = hub.el("span", "sp-badge", tr("unlisted"));
+    const badge = hub.el("span", "spc-badge", tr("unlisted"));
     badge.title = tr("unlisted_title");
     top.append(badge);
   }
-  body.append(top, hub.el("div", "sp-about", p.about || ""));
-  if (p.state === "stuck") body.append(hub.el("div", "sp-err", tr(p.local ? "stuck_local" : "stuck", { min: DROP_TTL / 60000 })));
-  if (p.verr) body.append(hub.el("div", "sp-err", tr("row_failed", { err: p.verr })));
-  if (p.gone) body.append(hub.el("div", "sp-err", tr("row_dropped")));
-  if (errors[p.name]) body.append(hub.el("div", "sp-err", errors[p.name]));
-  const act = hub.el("div", "sp-act");
+  body.append(top, hub.el("div", "spc-about", p.about || ""));
+  if (p.state === "stuck") body.append(hub.el("div", "spc-err", tr(p.local ? "stuck_local" : "stuck", { min: DROP_TTL / 60000 })));
+  if (p.verr) body.append(hub.el("div", "spc-err", tr("row_failed", { err: p.verr })));
+  if (p.gone) body.append(hub.el("div", "spc-err", tr("row_dropped")));
+  if (errors[p.name]) body.append(hub.el("div", "spc-err", errors[p.name]));
+  const act = hub.el("div", "spc-act");
   let confirm = null;
   if (p.state === "builtin") {
-    const b = hub.el("span", "sp-builtin");
+    const b = hub.el("span", "spc-builtin");
     b.title = tr("builtin_title");
     b.append(glyph("lock"), hub.el("span", null, tr("builtin")));
     act.append(b);
   } else if (p.state === "have" || p.state === "stuck") {
     if (sure === p.name) {
-      confirm = ask(tr("sure", { name: p.name }), tr(p.local ? "sure_note_local" : "sure_note"), "danger sp-yes", tr("sure_yes"),
+      confirm = ask(tr("sure", { name: p.name }), tr(p.local ? "sure_note_local" : "sure_note"), "danger spc-yes", tr("sure_yes"),
         (yes) => remove(p.name, yes, p.local), () => { sure = ""; sig = ""; repaint(); });
     } else if (sureShare === p.name) {
-      confirm = ask(tr("share_sure", { name: p.name }), tr("share_note", { name: p.name }), "primary sp-yes sp-share-yes", tr("share_yes"),
+      confirm = ask(tr("share_sure", { name: p.name }), tr("share_note", { name: p.name }), "primary spc-yes spc-share-yes", tr("share_yes"),
         (yes) => share(p.name, yes), () => { sureShare = ""; sig = ""; repaint(); });
     } else if (sureUpdate === p.name && p.upd && !p.upd.wait) {
       const ch = changeLines(p.upd.changes, p.upd.to);
-      confirm = ask(tr("upd_sure", { name: p.name, to: p.upd.to }), tr("upd_note"), "primary sp-yes sp-upd-yes", tr("upd_yes"),
+      confirm = ask(tr("upd_sure", { name: p.name, to: p.upd.to }), tr("upd_note"), "primary spc-yes spc-upd-yes", tr("upd_yes"),
         (yes) => update(p.name, p.upd.from, yes), () => { sureUpdate = ""; sig = ""; repaint(); }, ch);
     } else {
       if (p.upd) {
-        const u = hub.el("button", "btn small" + (p.upd.wait ? "" : " primary") + " sp-upd", p.upd.wait ? tr("asked") : tr("update"));
+        const u = hub.el("button", "btn small" + (p.upd.wait ? "" : " primary") + " spc-upd", p.upd.wait ? tr("asked") : tr("update"));
         u.type = "button";
         u.disabled = p.upd.wait;
         u.title = p.upd.wait ? tr("update_wait_title") : tr("update_title", { name: p.name });
         u.addEventListener("click", () => { sureUpdate = p.name; sure = sureShare = ""; delete errors[p.name]; sig = ""; repaint(); });
         act.append(u);
-      } else if (p.state === "have" && !p.local) act.append(hub.el("span", "sp-have", tr("have")));
+      } else if (p.state === "have" && !p.local) act.append(hub.el("span", "spc-have", tr("have")));
       if (p.local) {
-        const sh = hub.el("button", "btn small sp-share" + (p.shared ? "" : " primary"), p.shared ? tr("shared") : tr("share"));
+        const sh = hub.el("button", "btn small spc-share" + (p.shared ? "" : " primary"), p.shared ? tr("shared") : tr("share"));
         sh.type = "button";
         sh.disabled = p.shared;
         sh.title = p.shared ? tr("shared_title", { name: p.name }) : tr("share_title", { name: p.name });
@@ -470,7 +470,7 @@ function row(p) {
 
 // the trash: only the icon, a 44x44 button around it (see style.css), the name in the tooltip and for screen readers
 function trash(name) {
-  const del = hub.el("button", "sp-del");
+  const del = hub.el("button", "spc-del");
   del.type = "button";
   del.title = tr("remove_title", { name });
   del.setAttribute("aria-label", tr("remove_title", { name }));
@@ -481,19 +481,19 @@ function trash(name) {
 
 // a confirmation across the card: the question, what exactly happens, two buttons
 function ask(question, note, yesClass, yesText, onYes, onNo, extra = null) {
-  const box = hub.el("div", "sp-confirm");
-  const text = hub.el("div", "sp-confirm-text");
-  text.append(hub.el("div", "sp-sure", question), hub.el("div", "sp-confirm-note", note));
+  const box = hub.el("div", "spc-confirm");
+  const text = hub.el("div", "spc-confirm-text");
+  text.append(hub.el("div", "spc-sure", question), hub.el("div", "spc-confirm-note", note));
   if (extra) {
-    for (const l of extra.lines) text.append(hub.el("div", "sp-confirm-note", l));
-    if (extra.diff.length) text.append(hub.el("pre", "sp-diff", extra.diff.join("\n")));
+    for (const l of extra.lines) text.append(hub.el("div", "spc-confirm-note", l));
+    if (extra.diff.length) text.append(hub.el("pre", "spc-diff", extra.diff.join("\n")));
   }
   const yes = hub.el("button", "btn small " + yesClass, yesText);
-  const no = hub.el("button", "btn small sp-no", tr("sure_no"));
+  const no = hub.el("button", "btn small spc-no", tr("sure_no"));
   yes.type = no.type = "button";
   yes.addEventListener("click", () => onYes(yes));
   no.addEventListener("click", onNo);
-  const btns = hub.el("div", "sp-confirm-btns");
+  const btns = hub.el("div", "spc-confirm-btns");
   btns.append(yes, no);
   box.append(text, btns);
   return box;
