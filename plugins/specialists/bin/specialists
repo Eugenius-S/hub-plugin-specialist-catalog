@@ -43,6 +43,7 @@ HUB = os.environ.get("SPECIALISTS_HUB") or ""   # an explicit hub command (wins 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,39}")   # same as hub session names
 AGENT_FILE, CWD = "{AGENT_FILE}", "{CWD}"
 LOCAL_OPEN, LOCAL_CLOSE = "<!-- specialists:local -->", "<!-- /specialists:local -->"   # agent-file sections update keeps
+PIN = "\U0001F4CC"   # the core's profile cap marks a pinned section "## 📌 Notes"; the package says "## Notes"
 WAIT = float(os.environ.get("SPECIALISTS_WAIT", "20"))           # s: how long to wait for the core to create a session
 PROFILE_WAIT = float(os.environ.get("SPECIALISTS_PROFILE_WAIT", "300"))   # s: how long the agent has to write its file
 DOWN = ("asleep", "parked", "retired", "closed", "failed", "removed")    # states a session can be removed from
@@ -519,7 +520,7 @@ def heading_lines(lines):
         if line.lstrip().startswith("```"):
             fence = not fence
         elif not fence and (m := re.match(r"(#{1,2}) +\S", line)):
-            out.append((i, len(m.group(1)), line.strip()))
+            out.append((i, len(m.group(1)), " ".join(line.replace(PIN, " ").split())))
     return out
 
 
@@ -550,6 +551,10 @@ def carry_local(body, agent_file):
         blocks = []
     if not blocks:
         return body, False
+    have = {b for _, b in local_blocks(body)}             # a block the new profile already has, or a repeat, goes once
+    blocks = [x for x in blocks if x[1] not in have and not have.add(x[1])]
+    if not blocks:
+        return body, True
     lines = body.rstrip("\n").split("\n")
     heads = heading_lines(lines)
     inserts, tail, top = {}, [], []                      # the line to insert before -> blocks

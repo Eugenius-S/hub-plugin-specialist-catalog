@@ -407,6 +407,38 @@ class UpdateRemove(Base):
         self.assertEqual(text.index(sp.LOCAL_OPEN), 0)
         self.assertLess(text.index("path line"), text.index("# analyst"))
 
+    def test_update_finds_a_section_the_core_pinned(self):
+        """The core marks a pinned section "## 📌 Notes"; the package says "## Notes": the block stays in it, not at the end."""
+        self.install()
+        path = pathlib.Path(self.state_file()["installed"]["analyst"]["agent_file"])
+        path.write_text(f"# analyst\n\n## 📌 Notes\nold\n\n{sp.LOCAL_OPEN}\nin notes\n{sp.LOCAL_CLOSE}\n\n## End\nx\n",
+                        encoding="utf-8")
+        package(self.pkg, man={**MAN, "version": "0.2.0"}, claude=CLAUDE + "\n## Notes\nnew text\n\n## End\nx\n")
+        commit(self.pkg, "0.2.0")
+        self.run_cli("update", "analyst")
+        text = path.read_text(encoding="utf-8")
+        self.assertLess(text.index("in notes"), text.index("## End"))
+
+    def test_carry_local_twice_keeps_each_block_once(self):
+        """Two updates in a row bring as many blocks as the agent had, in the same order; a block the agent file has twice,
+        or one already in the new profile, is not added again."""
+        block = lambda t: f"{sp.LOCAL_OPEN}\n{t}\n{sp.LOCAL_CLOSE}"   # noqa: E731
+        pkg = "# analyst\n\n## Notes\nnew text\n\n## End\nx\n"
+        agent = (f"# analyst\n\n## 📌 Notes\nold\n\n{block('a')}\n\n{block('b')}\n\n## Gone\n{block('c')}\n\n"
+                 f"## End\nx\n\n{block('a')}\n")
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        path = os.path.join(d, "CLAUDE.md")
+        pathlib.Path(path).write_text(agent, encoding="utf-8")
+        for _ in range(2):
+            body, carried = sp.carry_local(pkg, path)
+            self.assertTrue(carried)
+            pathlib.Path(path).write_text(body, encoding="utf-8")
+        self.assertEqual([b for _, b in sp.local_blocks(body)], [block("a"), block("b"), block("c")])
+        self.assertLess(body.index(block("b")), body.index("## End"))
+        body, _ = sp.carry_local(pkg + "\n" + block("b") + "\n", path)   # the package itself already has block b
+        self.assertEqual(body.count(block("b")), 1)
+
     def test_update_asks_new_tools(self):
         self.install("--tools", "none")
         tools = {"need": [{"id": "research", "why": "x"}, {"id": "brand-new", "why": "y"}], "optional": []}
