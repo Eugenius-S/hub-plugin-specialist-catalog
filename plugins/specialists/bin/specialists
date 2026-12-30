@@ -626,12 +626,14 @@ def read(path):
         return None
 
 
-def ask_agent(agent, profile, quiet):
+def ask_agent(agent, profile, quiet, prev=None):
     """The agent writes its own file: the core gives it HUB_AGENT_FILE and the agent maintains it, the plugin does not
-    write into the core's tree."""
-    text = (f"Specialists catalog: replace the whole content of your agent file ($HUB_AGENT_FILE) with the content of "
-            f"{profile}, exactly, byte for byte, nothing added or removed. Then reply \"done\". The catalog checks the "
-            f"file and restarts you with it.")
+    write into the core's tree. prev: the copy of the agent file written in this run."""
+    saved = f"; your previous agent file is saved at {prev}, so the change can be undone" if prev else ""
+    text = (f"Specialists catalog: `specialists update` was run for you by the hub or the owner{saved}. Replace the whole "
+            f"content of your agent file ($HUB_AGENT_FILE) with the content of {profile}, exactly, byte for byte, "
+            f"nothing added or removed. Then reply \"done\". A line you need is missing from the new file: still replace "
+            f"it, and name the line in your reply. The catalog checks the file and restarts you with it.")
     notify(agent, text, quiet)
 
 
@@ -660,9 +662,9 @@ def reload_when_free(agent):
     say("  " + hub_run("session", "reload", agent)[1])
 
 
-def hand_profile(agent, rec, quiet, wait):
+def hand_profile(agent, rec, quiet, wait, prev=None):
     """Hands rec's profile to the agent and checks the result. Updates rec["profile"] to "ok" or "pending"."""
-    ask_agent(agent, rec["profile_file"], quiet)
+    ask_agent(agent, rec["profile_file"], quiet, prev)
     if not quiet and settle(agent, rec["agent_file"], rec["profile_file"], wait):
         rec["profile"] = "ok"
         say(f"Agent file matches the package profile: {rec['agent_file']}")
@@ -956,7 +958,8 @@ def cmd_update(args):
             say(f"{agent}: {before} -> {man['version']}. New profile: {rec['profile_file']}"
                 + (f"; the previous agent file: {profile_path(agent, '.prev')}" if old is not None else "")
                 + (". Local sections carried over." if carried else "."))
-            hand_profile(agent, rec, args.no_notify, PROFILE_WAIT)
+            hand_profile(agent, rec, args.no_notify, PROFILE_WAIT,
+                         profile_path(agent, ".prev") if old is not None else None)
         added = [t for t in tool_ids(man) if t not in rec.get("tool_ids", [])]
         fresh = [p for p in package_plugins(root) if p not in rec.get("plugins", [])]
         rec.update(version=man["version"], repo=repo, commit=head_of(root), tool_ids=tool_ids(man), plugins=package_plugins(root))

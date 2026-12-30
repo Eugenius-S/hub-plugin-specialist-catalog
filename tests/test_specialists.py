@@ -133,6 +133,15 @@ class Base(unittest.TestCase):
     def sends(self, to=None):
         return [c for c in self.hub.calls if c[:1] == ("send",) and (to is None or c[1] == to)]
 
+    def ask_text(self, agent, prev=None):
+        """The whole message that asks an agent to take its profile; prev: the copy of its file made in this run."""
+        saved = f"; your previous agent file is saved at {prev}, so the change can be undone" if prev else ""
+        return (f"Specialists catalog: `specialists update` was run for you by the hub or the owner{saved}. Replace the "
+                f"whole content of your agent file ($HUB_AGENT_FILE) with the content of {sp.profile_path(agent)}, "
+                f"exactly, byte for byte, nothing added or removed. Then reply \"done\". A line you need is missing from "
+                f"the new file: still replace it, and name the line in your reply. The catalog checks the file and "
+                f"restarts you with it.")
+
     def written_outside_own_folder(self):
         """Files the plugin wrote in the state folder outside <state>/specialists (the fake agent's own file excluded)."""
         found = []
@@ -202,6 +211,15 @@ class Install(Base):
         self.assertIn(("session", "reload", "analyst"), self.hub.calls)
         new = next(c for c in self.hub.calls if c[:2] == ("session", "new"))
         self.assertIn("--agent", new)
+
+    def test_install_message_names_no_previous_file(self):
+        self.install()
+        self.assertEqual(self.sends("analyst"), [("send", "analyst", self.ask_text("analyst"))])
+
+    def test_install_ignores_an_old_copy_on_disk(self):
+        sp.write(sp.profile_path("analyst", ".prev"), "left from an earlier install\n")
+        self.install()
+        self.assertEqual(self.sends("analyst"), [("send", "analyst", self.ask_text("analyst"))])
 
     def test_plugin_writes_only_its_own_folder(self):
         self.install()
@@ -377,6 +395,29 @@ class UpdateRemove(Base):
         self.assertIn("new text", text)
         self.assertLess(text.index("my own line"), text.index("## End"))   # stays in its section
         self.assertTrue(os.path.isfile(sp.profile_path("analyst", ".prev")))
+
+    def test_update_message_says_who_ran_it_and_where_the_previous_file_is(self):
+        self.install()
+        path = pathlib.Path(self.state_file()["installed"]["analyst"]["agent_file"])
+        path.write_text(path.read_text(encoding="utf-8") + "a line of the agent's own\n", encoding="utf-8")
+        old = path.read_text(encoding="utf-8")
+        package(self.pkg, man={**MAN, "version": "0.2.0"})
+        commit(self.pkg, "0.2.0")
+        self.hub.calls.clear()
+        self.run_cli("update", "analyst")
+        prev = sp.profile_path("analyst", ".prev")
+        self.assertEqual(self.sends("analyst"), [("send", "analyst", self.ask_text("analyst", prev))])
+        self.assertEqual(pathlib.Path(prev).read_text(encoding="utf-8"), old)
+
+    def test_update_without_a_copy_names_no_previous_file(self):
+        self.install()
+        os.remove(self.state_file()["installed"]["analyst"]["agent_file"])   # nothing to copy in this run
+        sp.write(sp.profile_path("analyst", ".prev"), "left from an earlier update\n")
+        package(self.pkg, man={**MAN, "version": "0.2.0"})
+        commit(self.pkg, "0.2.0")
+        self.hub.calls.clear()
+        self.run_cli("update", "analyst")
+        self.assertEqual(self.sends("analyst"), [("send", "analyst", self.ask_text("analyst"))])
 
     def test_update_keeps_the_local_head_block_at_the_top(self):
         self.install()
